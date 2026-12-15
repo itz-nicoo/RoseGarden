@@ -83,6 +83,14 @@ module.exports = {
 			group_id INTEGER,
 			UNIQUE (user_id,name)
 		);
+		CREATE TABLE IF NOT EXISTS autoproxy(
+			user_id VARCHAR(32) NOT NULL,
+			server_id VARCHAR(32) NOT NULL,
+			mode TEXT NOT NULL DEFAULT 'off',
+			member_id INTEGER REFERENCES members(id) ON DELETE SET NULL,
+			last_id INTEGER REFERENCES members(id) ON DELETE SET NULL,
+			PRIMARY KEY (user_id, server_id)
+		);
 		CREATE TABLE IF NOT EXISTS global_blacklist(
 			user_id VARCHAR(50) PRIMARY KEY
 		);
@@ -200,6 +208,17 @@ module.exports = {
 
 	query: (text, params, callback) => {
 		return pool.query(text, params, callback);
+	},
+
+	autoproxy: {
+		get: async (userID, serverID) =>
+			(await pool.query("SELECT * FROM autoproxy WHERE user_id = $1 AND server_id = $2", [userID, serverID])).rows[0],
+
+		set: async (userID, serverID, mode, memberID = null) =>
+			await pool.query("INSERT INTO autoproxy (user_id, server_id, mode, member_id) VALUES ($1, $2, $3, $4) ON CONFLICT (user_id, server_id) DO UPDATE SET mode = EXCLUDED.mode, member_id = EXCLUDED.member_id", [userID, serverID, mode, memberID]),
+
+		last: async (userID, serverID, memberID) =>
+			await pool.query("INSERT INTO autoproxy (user_id, server_id, last_id) VALUES ($1, $2, $3) ON CONFLICT (user_id, server_id) DO UPDATE SET last_id = EXCLUDED.last_id", [userID, serverID, memberID]),
 	},
 
 	members: {

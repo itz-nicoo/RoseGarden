@@ -239,24 +239,35 @@ if (ref?.messageID) {
 		return replace;
 	},
 
-	executeProxy: async ({msg,bot,members,cfg}) => {
+	executeProxy: async ({msg,bot,members,cfg,edit}) => {
 
 		let replace = module.exports.findInMessage(bot, msg, members, cfg);
-    
-		if(!replace[0]) return false;
-    
+		let manual = replace.length > 0;
+
 		try {
+			if(!manual && !edit) {
+				let auto = await bot.db.autoproxy.get(msg.author.id, msg.channel.guild.id);
+				if(auto && auto.mode != "off" && !msg.content.startsWith("\\")) {
+					let id = auto.mode == "latch" ? auto.last_id : auto.member_id;
+					let member = members.find(m => m.id == id);
+					if(member && (msg.content.trim() || msg.attachments[0]))
+						replace.push([msg, cfg, member, msg.content]);
+				}
+			}
+			if(!replace[0]) return false;
 			if(replace.length > 7) {
 				//console.log(`Potential abuse by ${msg.author.id} - ${replace.length} proxies at once in ${msg.channel.id}!`);
 				return bot.send(msg.channel, "Proxy refused: too many proxies in one message!");
 			}
 			for(let r of replace) {
-				await module.exports.replaceMessage(bot, ...r);
+				if(!await module.exports.replaceMessage(bot, ...r)) return false;
 			}
 			let perms = msg.channel.permissionsOf(bot.user.id);
 			if(perms.has("manageMessages") && perms.has("readMessages"))
 				// todo: do we want to try deleting multiple times, as previously done in the deletion queue?
 				msg.delete().catch(bot.ignoreDeletion);
+			if(manual && !edit)
+				await bot.db.autoproxy.last(msg.author.id, msg.channel.guild.id, replace[replace.length-1][2].id);
 			return true;
 		} catch(e) { 
 			if(e.message == "empty") bot.send(msg.channel, "Cannot proxy empty message.");

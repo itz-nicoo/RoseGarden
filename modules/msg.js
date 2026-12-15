@@ -1,7 +1,7 @@
 
 module.exports = async (bot,msg,edit) => {
 
-	if(msg.author.bot || msg.type != 0) return;
+	if(msg.author.bot || (msg.type != 0 && msg.type != 19)) return;
 	if(msg.channel.guild && bot.blacklist.includes(msg.channel.guild.id)) return;
 	if(await bot.db.getGlobalBlacklisted(msg.author.id)) return;
 
@@ -39,6 +39,6 @@ if (msg.content.toLowerCase().startsWith(cfg.prefix.toLowerCase())) {
 		return;
 	}
 
-	if (members[0] && !(blacklist & 2) && msg.channel.guild && !dmChannel) bot.proxy.executeProxy({ msg, bot, members, cfg });
+	if (members[0] && !(blacklist & 2) && msg.channel.guild && !dmChannel) bot.proxy.executeProxy({ msg, bot, members, cfg, edit });
 
 };
